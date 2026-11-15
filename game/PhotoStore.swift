@@ -43,6 +43,7 @@ enum PhotoStore {
             // d. write the bytes into that file
             do {                                                // try something that can fail
                 try data.write(to: fileURL, options: .atomic)   // write the photo file in one piece
+                BondProgress.addMemory()                        // one more memory for the bond missions (BondProgress.swift)
                 return true                                     // runs only if the write worked → saved
             } catch {                                           // the write failed
                 return false                                    // e.g. iPhone storage is full

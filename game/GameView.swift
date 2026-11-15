@@ -49,7 +49,7 @@ struct GameView: View {
         // 點擊貓咪後，以 sheet 形式彈出詳細資訊面板
         .sheet(isPresented: $showCatDetail) {
             CatDetailView()
-                .presentationDetents([.height(300)])
+                .presentationDetents([.height(300)])  // 300 → 380：面板多了關係稱號那兩行
                 .presentationDragIndicator(.visible)
         }
     }
