@@ -10,6 +10,8 @@
 //  揮手撫摸：張開的手在貓咪上方來回揮動 → 貓咪坐下、左右歪頭、冒出愛心，播完繼續走路
 //  （判斷規則在 PetStrokeDetector.swift，換貓與播放在 CatPetSwap.swift，參數在 HandTrackingTuning）。
 //
+//  操作說明：每次打開 AR 畫面都會先顯示（一頁一個提示，見 ARTipsView.swift），右上角的 ? 可以再看一次。
+//
 
 import SwiftUI
 import RealityKit
@@ -33,6 +35,9 @@ struct PetARView: View {
     @State private var photoCounter = 0
     // 拍照時白色閃光的透明度：0 = 看不見，1 = 全白
     @State private var flashOpacity: Double = 0
+    // 操作說明（ARTipsView.swift）有沒有顯示。一開始是 true：每次打開 AR 畫面都會先看到說明。
+    // （每次打開 AR 都會建立一個新的 PetARView，所以這個值每次都從 true 重新開始）
+    @State private var showTips = true
 
     var body: some View {
         ZStack {
@@ -75,7 +80,7 @@ struct PetARView: View {
                 .background(Color.black)
             }
 
-            // 第四層：關閉鈕、重置貓咪按鈕，由上而下排在同一個 VStack 避免互相疊在一起
+            // 第四層：關閉鈕、說明鈕（?）、重置貓咪按鈕、拍照鈕，由上而下排在同一個 VStack 避免互相疊在一起
             VStack {
                 HStack {
                     Button {
@@ -88,6 +93,19 @@ struct PetARView: View {
                             .shadow(radius: 3)
                     }
                     Spacer()
+
+                    // 說明鈕（右上角的 ?）：再看一次操作說明，從第一頁開始（ARTipsView.swift）
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.25)) {   // 0.25 秒淡入（和關掉時一樣快）
+                            showTips = true                           // 顯示說明（第六層）
+                        }
+                    } label: {
+                        Image(systemName: "questionmark.circle.fill") // 圓形問號圖示
+                            .font(.largeTitle)                        // 和左上角的關閉鈕一樣大
+                            .foregroundColor(.white)                  // 白色（和關閉鈕一樣）
+                            .padding()                                // 加大可以按的範圍
+                            .shadow(radius: 3)                        // 陰影：亮的背景上也看得清楚
+                    }
                 }
 
                 Spacer()
@@ -127,6 +145,18 @@ struct PetARView: View {
                 .ignoresSafeArea()
                 .opacity(flashOpacity)
                 .allowsHitTesting(false)   // 閃光不擋觸控
+
+            // 第六層：操作說明（光線、找地板、抓貓、摸貓、轉方向、按鈕），一頁一個提示（ARTipsView.swift）。
+            // 放在最上面：蓋住載入畫面和所有按鈕。按最後一頁的「我知道了，開始玩！」，或卡片右上角的 ✕，就會關掉。
+            if showTips {
+                ARTipsView(onClose: {
+                    withAnimation(.easeInOut(duration: 0.25)) {   // 0.25 秒淡出
+                        showTips = false                          // 關掉說明
+                    }
+                })
+                .transition(.opacity)   // 出現、消失都用淡入淡出
+                .zIndex(1)              // 淡出的那 0.25 秒也留在最上層（ZStack 裡正在消失的畫面，有時會被排到別層下面）
+            }
         }
     }
 
