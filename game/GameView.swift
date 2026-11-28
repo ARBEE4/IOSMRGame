@@ -7,31 +7,30 @@ import SwiftUI
 
 // 遊戲主畫面：顯示 3D 貓咪，點擊貓咪會彈出詳細資訊面板
 struct GameView: View {
-    @Environment(\.dismiss) var dismiss  // 關掉這一頁：右上角的地圖按鈕用它回到地圖（MainView）
+    @Environment(\.dismiss) var dismiss  // 用於返回上一頁
     @State private var showCatDetail = false  // 控制 CatDetailView sheet 是否顯示
+    @State private var showFoodRecognizer = false  // 控制食物辨識 sheet 是否顯示
 
     var body: some View {
         VStack(spacing: 0) {
-            // 頂部標題列：「My Cat」在正中間，右邊是回地圖的按鈕（左邊不放按鈕）
-            ZStack {
-                // 標題：ZStack 會把它放在正中間，不會因為右邊有按鈕就被擠歪
+            // 頂部標題列
+            HStack {
+                Button(action: { dismiss() }) {
+                    Image(systemName: "chevron.left")
+                        .foregroundColor(.accentColor)
+                }
+
+                Spacer()
+
                 Text("My Cat")
                     .font(.title2)
                     .fontWeight(.bold)
 
-                // 右邊的地圖按鈕（取代原本的貓咪圖示）
-                HStack {
-                    Spacer()                                  // 把按鈕推到最右邊
+                Spacer()
 
-                    // GameView 是從地圖的貓掌按鈕推進來的一頁，所以 dismiss() 關掉這一頁，就回到地圖（MainView）
-                    Button {
-                        dismiss()                             // 關掉這一頁 → 回到地圖
-                    } label: {
-                        Image(systemName: "map")              // 地圖圖示
-                            .font(.title2)                    // 和地圖右上角的房屋、首頁的齒輪一樣大
-                            .foregroundColor(.accentColor)    // 和原本的圖示同一個顏色
-                    }
-                    .accessibilityLabel("回到地圖")             // VoiceOver 唸出來的名字
+                Button(action: { showFoodRecognizer = true }) {
+                    Label("食物", systemImage: "fork.knife")
+                        .font(.subheadline.weight(.semibold))
                 }
             }
             .padding()
@@ -55,6 +54,12 @@ struct GameView: View {
             CatDetailView()
                 .presentationDetents([.height(300)])  // 300 → 380：面板多了關係稱號那兩行
                 .presentationDragIndicator(.visible)
+        }
+        // 食物辨識面板
+        .sheet(isPresented: $showFoodRecognizer) {
+            FoodRecognitionSheet { recognizedFood in
+                print("辨識到的食物：\(recognizedFood)")
+            }
         }
     }
 }
