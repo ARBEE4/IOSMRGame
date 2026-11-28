@@ -16,6 +16,7 @@ import RealityKit
 import ARKit
 import Combine
 import simd
+import CoreLocation  // 拍照時記下位置（LocationTracker 給的 CLLocation）
 
 // AR 全螢幕畫面：顯示相機畫面，疊加可用手勢抓取移動的 3D 貓咪，並疊加手指追蹤視覺化圖層
 struct PetARView: View {
@@ -283,6 +284,9 @@ final class CatController {
         let turnPan = UIPanGestureRecognizer(target: self, action: #selector(handleTurnPan(_:)))  // 手指滑動偵測器，交給 handleTurnPan 處理
         turnPan.maximumNumberOfTouches = 1                                                         // 只認一根手指
         arView.addGestureRecognizer(turnPan)                                                       // 裝到 AR 畫面上
+
+        // 開始取得 GPS 位置：拍照時要記下照片是在哪裡拍的（Go World 地圖上的點，見 LocationTracker.swift）
+        LocationTracker.shared.start()
 
         // 載入 cat.usdz。先掛在世界原點，第一張有效影格出現時再擺到鏡頭前
         // （比固定延遲幾秒再擺放可靠，因為是真的等到 ARKit 有畫面才動作）。
@@ -773,6 +777,7 @@ final class CatController {
     /// 拍照：先藏起淡綠色平面，等畫面更新後用 ARView 的截圖功能拍下來、存進相簿，再把平面顯示回來
     private func takePhoto() {
         guard let arView else { return }                           // AR 畫面已經關掉 → 不拍
+        let place = LocationTracker.shared.lastLocation?.coordinate  // 按下拍照當下的位置（還不知道 → nil，這張照片就不會出現在地圖上）
 
         // 1. 先把淡綠色平面藏起來（它們是測試用的，不要出現在回憶照片裡）
         for overlay in planeOverlays.values {
@@ -799,7 +804,7 @@ final class CatController {
                     //    轉成 JPEG、寫檔要一點時間，放到背景做，AR 畫面才不會卡一下
                     if let image {
                         DispatchQueue.global(qos: .userInitiated).async {
-                            let saved = PhotoStore.save(image)
+                            let saved = PhotoStore.save(image, location: place)  // 連拍照的位置一起存（Go World 地圖上的點）
                             if saved == false {
                                 print("⚠️ 照片存檔失敗")         // 例如 iPhone 空間不足 → 看 Xcode 下方的主控台
                             }

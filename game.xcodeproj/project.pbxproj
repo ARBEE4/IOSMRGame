@@ -403,6 +403,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "This app need for AR";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用來在地圖上顯示你的位置，並記下每張照片是在哪裡拍的";
 				INFOPLIST_KEY_NSMotionUsageDescription = "用來計算你走了多少公里，提升你和貓咪的關係";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -435,6 +436,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "This app need for AR";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用來在地圖上顯示你的位置，並記下每張照片是在哪裡拍的";
 				INFOPLIST_KEY_NSMotionUsageDescription = "用來計算你走了多少公里，提升你和貓咪的關係";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

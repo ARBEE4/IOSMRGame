@@ -8,6 +8,7 @@
 //    - double-tap to zoom in, double-tap again to go back
 //    - drag to move around while zoomed in
 //    - swipe down (when not zoomed) or tap Done to close
+//  From the Go World map it also shows a 帶我去 button: the cat leads you to where the photo was taken.
 //
 
 import SwiftUI  // SwiftUI views and gestures
@@ -15,6 +16,7 @@ import UIKit    // UIImage
 
 struct PhotoViewer: View {
     let photo: AlbumPhoto                              // which photo to show
+    var onLead: (() -> Void)? = nil                    // 帶我去 button (only from the Go World map; nil = no button, e.g. from the album)
     @Environment(\.dismiss) private var dismiss        // closes this full-screen view
 
     @State private var image: UIImage?                 // the full-size picture; nil until it's loaded
@@ -52,6 +54,12 @@ struct PhotoViewer: View {
         }
         .overlay(alignment: .top) {                    // the bar at the top: date + Done
             topBar
+        }
+        .overlay(alignment: .bottom) {                 // the 帶我去 button at the bottom (only when MainView gives one)
+            if let onLead {
+                CatLeadButton(action: onLead)          // the cat leads you to where this photo was taken (CatGuide.swift)
+                    .padding(.bottom, 30)              // above the Home bar
+            }
         }
         .task {                                        // runs once when the viewer opens
             await loadImage()
