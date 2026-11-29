@@ -3,7 +3,7 @@
 //  game
 //
 //  The notice that covers the AR screen (PetARView) every time it opens.
-//    - One tip per page, in this order: light → floor → grab → pet → turn → buttons (the list is ARTips.pages).
+//    - One tip per page, in this order: light → floor → grab → pet → turn → feed → buttons (the list is ARTips.pages).
 //    - Each page: big icon, title, one line saying why, then numbered steps ① ② ③ … with the details.
 //    - Swipe left / right, or tap 「下一步」, to change page. The dots under the pages show which page is open.
 //    - Close it with the last page's button 「我知道了，開始玩！」, or right away with the ✕ at the card's top-right.
@@ -82,6 +82,17 @@ enum ARTips {
                   "只看左右：上下滑不會轉。",
               ]),
         ARTip(id: 5,
+              systemImage: "takeoutbag.and.cup.and.straw.fill",  // same icon as the 餵食 button
+              color: .green,                           // same color as the 餵食 button
+              title: "餵貓咪",
+              intro: "拍下食物給貓咪吃，還能收集食物圖鑑。",
+              steps: [
+                  "按下面綠色的「餵食」，或右上角的「食物圖鑑」。",
+                  "選「拍照辨識」拍下食物，或用「相簿選圖」選一張食物照片。",
+                  "辨識成功就會收進圖鑑；認不出來時，靠近食物一點再拍一張。",
+                  "按「在 AR 畫面投餵此食物」：食物飛過來，貓咪坐下、歪頭、冒愛心。",
+              ]),
+        ARTip(id: 6,
               systemImage: "hand.tap.fill",            // finger tapping a button
               color: .orange,                          // same color as the buttons
               title: "畫面上的按鈕",
