@@ -10,7 +10,7 @@
 //  揮手撫摸：張開的手在貓咪上方來回揮動 → 貓咪坐下、左右歪頭、冒出愛心，播完繼續走路
 //  （判斷規則在 PetStrokeDetector.swift，換貓與播放在 CatPetSwap.swift，參數在 HandTrackingTuning）。
 //
-//  餵食（FoodRecognizer.swift）：按下面的「餵食」或右上角的「食物圖鑑」→ 拍照或選相簿照片辨識食物、收進食物圖鑑
+//  餵食（FoodRecognizer.swift）：按下面的「餵食」→ 拍照或選相簿照片辨識食物、收進食物圖鑑（右上角的「食物圖鑑」直接打開圖鑑那一頁）
 //  → 按「在 AR 畫面投餵此食物」→ 食物飛到畫面中間（ARFoodTriggerOverlay），貓咪做和撫摸一樣的開心反應（坐下、歪頭、冒愛心）。
 //
 //  操作說明：每次打開 AR 畫面都會先顯示（一頁一個提示，見 ARTipsView.swift），右上角的 ? 可以再看一次。
@@ -22,6 +22,13 @@ import ARKit
 import Combine
 import simd
 import CoreLocation  // 拍照時記下位置（LocationTracker 給的 CLLocation）
+
+// 食物視窗（FoodRecognitionSheet）的兩個分頁。數字和視窗裡的 selectedTab 一樣：0 = 辨識收集，1 = 食物圖鑑
+enum FoodSheetPage: Int, Identifiable {
+    case recognize = 0          // 「📸 辨識收集」：拍照或選相簿照片辨識食物（下面的「餵食」按鈕）
+    case dex = 1                // 「📖 食物圖鑑」：看收集了哪些食物（右上角的「食物圖鑑」按鈕）
+    var id: Int { rawValue }    // sheet(item:) 要用 id 分辨是哪一個：直接用 0 / 1
+}
 
 // AR 全螢幕畫面：顯示相機畫面，疊加可用手勢抓取移動的 3D 貓咪，並疊加手指追蹤視覺化圖層與食物投餵互動
 struct PetARView: View {
@@ -44,8 +51,8 @@ struct PetARView: View {
     // （每次打開 AR 都會建立一個新的 PetARView，所以這個值每次都從 true 重新開始）
     @State private var showTips = true
 
-    // 食物辨識與圖鑑視窗開關
-    @State private var showFoodSheet = false
+    // 食物視窗要先打開哪一頁（nil = 沒打開）。按「餵食」→ .recognize、按「食物圖鑑」→ .dex，再用 sheet(item:) 打開
+    @State private var foodSheetPage: FoodSheetPage?
     // 目前正在 AR 畫面中飛向貓咪的食物（有值時會播放拋物線與愛心特效）
     @State private var activeFeedingFood: FoodDexEntry?
     // 觀察圖鑑狀態，在按鈕上顯示目前解鎖進度
@@ -120,9 +127,9 @@ struct PetARView: View {
                     }
                     Spacer()
 
-                    // 右上角：開啟「食物辨識 & 美食收集圖鑑」按鈕（括號裡：已收集幾種 / 一共幾種）
+                    // 右上角：「食物圖鑑」按鈕，直接打開圖鑑那一頁（括號裡：已收集幾種 / 一共幾種）
                     Button {
-                        showFoodSheet = true
+                        foodSheetPage = .dex            // 打開視窗，先顯示「📖 食物圖鑑」
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "fork.knife.circle.fill")
@@ -167,9 +174,9 @@ struct PetARView: View {
                     .cornerRadius(14)
                     .font(.headline)
 
-                    // 中間：快速開啟食物辨識與投餵（和右上角的「食物圖鑑」打開同一個視窗）
+                    // 中間：「餵食」按鈕，打開辨識那一頁（拍照或選相簿照片，再投餵）
                     Button {
-                        showFoodSheet = true
+                        foodSheetPage = .recognize      // 打開視窗，先顯示「📸 辨識收集」
                     } label: {
                         Label("餵食", systemImage: "takeoutbag.and.cup.and.straw.fill")
                     }
@@ -215,9 +222,10 @@ struct PetARView: View {
                 .zIndex(1)              // 淡出的那 0.25 秒也留在最上層（ZStack 裡正在消失的畫面，有時會被排到別層下面）
             }
         }
-        // 彈出「食物辨識 + 食物圖鑑」雙分頁視窗（下面的「餵食」和右上角的「食物圖鑑」都打開它）
-        .sheet(isPresented: $showFoodSheet) {
-            FoodRecognitionSheet { recognizedFood in
+        // 彈出「食物辨識 + 食物圖鑑」雙分頁視窗：「餵食」先顯示辨識頁，「食物圖鑑」先顯示圖鑑頁（在視窗裡一樣可以切換）。
+        // 用 sheet(item:)：頁碼跟著 foodSheetPage 一起傳進來，一定會打開按下去的那一頁；關掉視窗時 foodSheetPage 自動變回 nil
+        .sheet(item: $foodSheetPage) { page in
+            FoodRecognitionSheet(startTab: page.rawValue) { recognizedFood in
                 // 1. 播放 AR 食物飛入與愛心特效（第三層）
                 activeFeedingFood = recognizedFood
                 // 2. 延遲 0.5 秒（剛好食物飛到貓咪面前時），讓 3D 貓咪坐下歪頭冒愛心！

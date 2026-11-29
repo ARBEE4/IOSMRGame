@@ -351,7 +351,7 @@ struct FoodRecognitionSheet: View {
     @StateObject private var recognizer = FoodRecognizer()
     @ObservedObject private var dexStore = FoodDexStore.shared
 
-    @State private var selectedTab = 0 // 0: 辨識餐點, 1: 食物圖鑑
+    @State private var selectedTab: Int // 0: 辨識餐點, 1: 食物圖鑑（打開時先顯示哪一頁，由下面 init 的 startTab 決定）
     @State private var selectedItem: PhotosPickerItem?
     @State private var selectedImage: UIImage?
     @State private var showCameraPicker = false
@@ -374,6 +374,12 @@ struct FoodRecognitionSheet: View {
 
     /// 回傳辨識到的完整圖鑑項目，供外部 AR 畫面觸發動畫
     let onRecognized: (FoodDexEntry) -> Void
+
+    /// startTab：打開時先顯示哪一頁。0 =「📸 辨識收集」（預設，AR 的「餵食」按鈕），1 =「📖 食物圖鑑」（AR 右上角的「食物圖鑑」按鈕）
+    init(startTab: Int = 0, onRecognized: @escaping (FoodDexEntry) -> Void) {
+        _selectedTab = State(initialValue: startTab)   // 用傳進來的頁碼當起始頁（每次打開視窗都是新的，所以每次都照這個頁碼打開）
+        self.onRecognized = onRecognized               // 和原本一樣：按「在 AR 畫面投餵此食物」時要做的事
+    }
 
     var body: some View {
         NavigationStack {

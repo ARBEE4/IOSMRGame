@@ -3,23 +3,24 @@
 //  game
 //  點小貓後的bar + button -> PetARView
 //  Your original style + buttons, simplified
-//  走路（公里）和回憶（拍過幾張照片）兩條進度條；兩邊都完成同一關，才解鎖新的關係稱號（BondProgress.swift）
+//  走路（公里）、回憶（拍過幾張照片）、美食（食物圖鑑收集了幾種）三條進度條；三邊都完成同一關，才解鎖新的關係稱號（BondProgress.swift）
+//  美食只有最高的「不可缺失」需要：要收集食物圖鑑裡全部的食物（目前 24 種）
 //
 
 import SwiftUI
 
-// 點擊貓咪後彈出的詳細資訊面板（關係稱號、走路、回憶、功能按鈕）
+// 點擊貓咪後彈出的詳細資訊面板（關係稱號、走路、回憶、美食、功能按鈕）
 struct CatDetailView: View {
     @State var ARMode = false  // 是否進入 AR 全螢幕模式
     @State private var Album = false // 預設相簿 false
-    @State private var bond = BondProgress()    // 走路公里、回憶張數、關係稱號（BondProgress.swift）
+    @State private var bond = BondProgress()    // 走路公里、回憶張數、美食種類、關係稱號（BondProgress.swift）
     @State private var showUnlock = false       // true = 跳出「解鎖新稱號！」
     @State private var unlockedNickname = ""    // 剛解鎖的稱號，例如「有好感」
     var body: some View {
 
         ZStack {
             Color.gray.opacity(0.7).ignoresSafeArea()  // 半透明灰色背景
-            VStack(spacing: 8) {   // 每一列之間的距離（20 → 8，面板 300 才放得下）
+            VStack(spacing: 8) {   // 每一列之間的距離（20 → 8，三條進度條＋按鈕才放得進 370 高的面板）
 
                 // 關係稱號：目前的稱號 + 下一個稱號需要什麼
                 VStack(spacing: 4) {
@@ -48,6 +49,15 @@ struct CatDetailView: View {
                         Label("回憶", systemImage:"photo.on.rectangle")},currentValueLabel:{Text(memoriesText)})
                             .progressViewStyle(BarProgessStyle(height: 26.0))  // 進度條厚度 50 → 26
                             .padding(.horizontal, 20)  // 只留左右的空間（上下各 20 拿掉）
+
+                }
+                // 美食（food）進度條：食物圖鑑收集了幾種 / 美食這邊的下一個目標（只有最高的「不可缺失」要收集全部）
+                VStack(alignment: .leading){
+
+                    ProgressView(value: foodsFraction, label: {
+                        Label("美食", systemImage:"fork.knife")},currentValueLabel:{Text(foodsText)})
+                            .progressViewStyle(BarProgessStyle(color:.orange,height: 26.0))  // 橘色：和旅程（綠）、回憶（黃）分得出來
+                            .padding(.horizontal, 20)  // 只留左右的空間（和上面兩條一樣）
 
                 }
 
@@ -149,10 +159,35 @@ struct CatDetailView: View {
         }
     }
 
+    // 美食進度條的比例（0 ~ 1）：收集了幾種 ÷ 美食這邊的下一個目標；全部收集 → 1（滿）
+    private var foodsFraction: Double {
+        if let target = bond.nextFoodsTarget {                    // 還有下一個目標？
+            let fraction = Double(bond.foods) / Double(target)    // 收集了目標的幾成
+            return min(fraction, 1)                               // 最多 1（滿）
+        } else {
+            return 1                                              // 全部收集 → 滿
+        }
+    }
+
+    // 美食進度條上的字，例如「5 / 24」；全部收集 →「24 ✓」
+    private var foodsText: String {
+        if let target = bond.nextFoodsTarget {        // 還有下一個目標？
+            return "\(bond.foods) / \(target)"
+        } else {
+            return "\(bond.foods) ✓"
+        }
+    }
+
     // 稱號下面那行字：下一個稱號需要什麼；已經是最高的 → 恭喜
     private var nextNicknameText: String {
         if let next = bond.nextStage {                // 還有下一個稱號？
-            return "下一個：\(next.nickname)（\(next.walkingKm.formatted()) km + \(next.memories) 張回憶）"
+            var needs = "\(next.walkingKm.formatted()) km + \(next.memories) 張回憶"   // 每一關都要：走路 + 回憶
+            if next.foods >= BondTuning.allFoods {    // 這一關要收集全部美食？（目前只有最高的「不可缺失」）
+                needs += " + 全部美食"                // 收集了幾種：看下面「美食」那條（例如 5 / 24）
+            } else if next.foods > 0 {                // 這一關要收集一部分美食？（目前沒有，以後改 BondTuning 才會用到）
+                needs += " + \(next.foods) 種美食"
+            }
+            return "下一個：\(next.nickname)（\(needs)）"
         } else {
             return "已經是最高的關係了！"
         }

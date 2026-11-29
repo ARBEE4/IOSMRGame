@@ -3,11 +3,13 @@
 //  game
 //
 //  The bond (relationship) between the player and the cat, shown in CatDetailView.
-//  Two missions make it grow:
+//  Three missions make it grow:
 //    - Walking: total km walked. The iPhone counts walking all day, even when the game is closed.
 //    - Memories: total AR photos ever taken (deleting a photo does NOT lower it).
-//  Each side has its own targets (10 km → 20 km → …, 10 → 20 photos → …) and moves ahead on its own.
-//  A nickname (陌生 → 有好感 → 伙伴 → 你的最愛 → 不可缺失) unlocks only when BOTH sides reached that stage.
+//    - Food: how many different foods are in the 食物圖鑑 (FoodDexStore in FoodRecognizer.swift).
+//      Only the last stage (不可缺失) needs it: the player must collect ALL the foods.
+//  Each side has its own targets (5 → 15 → 40 → 100 km, 15 → 30 → 60 → 100 photos, all foods) and moves ahead on its own.
+//  A nickname (陌生 → 有好感 → 伙伴 → 你的最愛 → 不可缺失) unlocks only when ALL three sides reached that stage.
 //
 //  The iPhone keeps about the last 7 days of walking, so open the cat panel at least once a week,
 //  or the older days can't be counted any more.
@@ -17,30 +19,35 @@ import Foundation   // UserDefaults, Date, Calendar, DispatchQueue
 import CoreMotion   // CMPedometer: the walking distance the iPhone records
 import Observation  // @Observable
 
-// One stage: its nickname and the totals both missions need
+// One stage: its nickname and the totals the three missions need
 struct BondStage {
     let nickname: String   // e.g. "有好感"
     let walkingKm: Double  // total km walked needed for this stage
     let memories: Int      // total photos taken needed for this stage
+    let foods: Int         // different foods collected in the 食物圖鑑 needed for this stage (0 = not needed)
 }
 
 // All the numbers in one place, easy to change (targets must go up from stage to stage)
 enum BondTuning {
+    // Every food in the 食物圖鑑 (24 now). Counted from the list itself, so if foods are added, "all" grows too.
+    static let allFoods: Int = FoodDexStore.catalog.count
+
     static let stages: [BondStage] = [
-        BondStage(nickname: "陌生", walkingKm: 0, memories: 0),        // stage 0: where everyone starts
-        BondStage(nickname: "有好感", walkingKm: 5, memories: 15),    // stage 1
-        BondStage(nickname: "伙伴", walkingKm: 15, memories: 30),      // stage 2
-        BondStage(nickname: "你的最愛", walkingKm: 40, memories: 60),  // stage 3
-        BondStage(nickname: "不可缺失", walkingKm: 100, memories: 100)   // stage 4 (the last one)
+        BondStage(nickname: "陌生", walkingKm: 0, memories: 0, foods: 0),        // stage 0: where everyone starts
+        BondStage(nickname: "有好感", walkingKm: 5, memories: 15, foods: 0),    // stage 1
+        BondStage(nickname: "伙伴", walkingKm: 15, memories: 30, foods: 0),      // stage 2
+        BondStage(nickname: "你的最愛", walkingKm: 40, memories: 60, foods: 0),  // stage 3
+        BondStage(nickname: "不可缺失", walkingKm: 100, memories: 100, foods: BondTuning.allFoods)   // stage 4 (the last one): ALL foods too
     ]
     static let walkHistoryDays: Double = 7  // the iPhone keeps about 7 days of walking data
 }
 
-// The totals of both missions, and which stage / nickname they reach
+// The totals of the three missions, and which stage / nickname they reach
 @Observable
 final class BondProgress {
     private(set) var walkedKm: Double = 0   // total km walked since counting started
     private(set) var memories: Int = 0      // total photos ever taken
+    private(set) var foods: Int = 0         // different foods collected in the 食物圖鑑 (FoodRecognizer.swift)
 
     private let pedometer = CMPedometer()   // asks the iPhone for walking data
     private var isCountingWalk = false      // true while asking, so the same walk isn't added twice
@@ -57,6 +64,7 @@ final class BondProgress {
         let savedMeters = UserDefaults.standard.double(forKey: Key.walkedMeters)  // saved total (0 if never saved)
         walkedKm = savedMeters / 1000                                              // metres → km
         memories = BondProgress.loadMemories()                                     // photos ever taken
+        foods = FoodDexStore.shared.unlockedTotalCount                             // foods in the 食物圖鑑 (saved by FoodDexStore itself)
     }
 
     // ── Stages ──────────────────────────────────────────────
@@ -83,9 +91,21 @@ final class BondProgress {
         return reached
     }
 
-    // The bond stage: BOTH sides must be done, so it's the lower of the two
+    // Highest stage whose food target is reached. Stages 0–3 need no food, so this is at least 3;
+    // it becomes 4 only when every food in the 食物圖鑑 is collected.
+    var foodsStage: Int {
+        var reached = 0                                                  // stage 0 needs nothing
+        for index in 0..<BondTuning.stages.count {                       // every stage, in order
+            if foods >= BondTuning.stages[index].foods {                 // collected enough foods for this stage?
+                reached = index                                          // yes → this stage is reached
+            }
+        }
+        return reached
+    }
+
+    // The bond stage: ALL three sides must be done, so it's the lowest of the three
     var bondStage: Int {
-        return min(walkingStage, memoriesStage)
+        return min(walkingStage, memoriesStage, foodsStage)
     }
 
     // The nickname of the bond stage, e.g. "陌生"
@@ -123,11 +143,22 @@ final class BondProgress {
         }
     }
 
+    // The food side's next target (how many different foods). (nil = all done)
+    var nextFoodsTarget: Int? {
+        let nextIndex = foodsStage + 1                                   // the food side's next stage
+        if nextIndex < BondTuning.stages.count {                         // does it exist?
+            return BondTuning.stages[nextIndex].foods
+        } else {
+            return nil                                                   // no → every food collected
+        }
+    }
+
     // ── Refresh / unlock ────────────────────────────────────
 
-    // Call when the cat panel opens: re-read the photo count and add the walking since last time
+    // Call when the cat panel opens: re-read the photo and food counts, and add the walking since last time
     func refresh() {
         memories = BondProgress.loadMemories()   // photos ever taken (may have grown)
+        foods = FoodDexStore.shared.unlockedTotalCount   // foods in the 食物圖鑑 (may have grown in AR)
         countNewWalking()                        // ask the iPhone for the walking since last time
     }
 

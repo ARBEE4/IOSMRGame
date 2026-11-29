@@ -24,7 +24,6 @@ struct MainView: View {
     @State private var openedSpot: PhotoSpot?           // 點了哪個照片點 → 下方顯示這裡的所有照片（nil = 沒有）
     @State private var showAED = false                  // AED 按鈕：true = 顯示附近的 AED（預設關 → 地圖上沒有任何資訊）
     @State private var showFood = false                 // 美食按鈕：true = 顯示餐廳、咖啡廳、麵包店（預設關）
-    @State private var showFoodRecognizer = false       // 食物辨識按鈕：true = 彈出食物辨識視窗
     @State private var allAEDs: [AED] = []              // 全台灣的 AED（第一次打開 AED 才讀，見 AEDStore.swift）
     @State private var aedLoadFinished = false          // AED 資料讀完了沒
     @State private var visibleRegion: MKCoordinateRegion?  // 地圖現在看到的範圍（只畫這個範圍裡的 AED）
@@ -106,7 +105,7 @@ struct MainView: View {
             }
             .padding(.bottom, 20)                        // 離底部一點距離（在 Home 橫條上面）
         }
-        .overlay(alignment: .topLeading) {               // 左上角：AED、美食、回憶三個開關 + 食物辨識按鈕
+        .overlay(alignment: .topLeading) {               // 左上角：AED、美食、回憶三個按鈕（地圖自己的按鈕在右上角）
             VStack(alignment: .leading, spacing: 10) {
                 MapToggleButton(title: "AED", systemImage: "cross.fill", color: .red, isOn: showAED) {
                     showAED.toggle()                     // 開 / 關 AED
@@ -122,19 +121,6 @@ struct MainView: View {
                 }
                 MapToggleButton(title: "回憶", systemImage: "photo.on.rectangle", color: .blue, isOn: showSpots) {
                     showSpots.toggle()                   // 開 / 關 照片點（跟 AED、美食分開，不會互相關掉）
-                }
-                Button {
-                    showFoodRecognizer = true
-                } label: {
-                    Label("辨識", systemImage: "camera.viewfinder")
-                        .labelStyle(FixedIconLabelStyle(iconWidth: 20))
-                        .font(.subheadline.bold())
-                        .frame(width: 72, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(.white)
-                        .background(.green, in: Capsule())
-                        .shadow(radius: 2)
                 }
                 if let hint = aedHint {                  // AED 開著卻畫不出來 → 告訴玩家原因
                     Text(hint)
@@ -196,11 +182,6 @@ struct MainView: View {
                 startGuide(name: aed.name, coordinate: aed.coordinate)  // 開始帶路
             })
                 .presentationDetents([.medium])          // 半個螢幕高
-        }
-        .sheet(isPresented: $showFoodRecognizer) {       // 點了「辨識」→ 跳出食物辨識視窗
-            FoodRecognitionSheet { recognizedFood in
-                print("辨識到的食物：\(recognizedFood)")
-            }
         }
         .onAppear {                                      // 這一頁出現時（第一次進來、從貓咪世界回來）
             LocationTracker.shared.start()               // 開始取得位置（第一次會問「允許取用位置？」）
